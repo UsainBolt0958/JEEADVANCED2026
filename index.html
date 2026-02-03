@@ -3330,6 +3330,28 @@
             
             // Initialize analytics tracking
             analyticsTracker.init(75);
+
+            // Global placeholder for missing images (data-URI SVG) - used to avoid broken images on GitHub
+            (function(){
+                try {
+                    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120"><rect width="100%" height="100%" fill="#f3f4f6"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#6b7280" font-family="Arial, Helvetica, sans-serif" font-size="14">Image not available</text></svg>';
+                    const enc = encodeURIComponent(svg).replace(/'/g, '%27').replace(/\"/g, '%22');
+                    window.__IMG_PLACEHOLDER = 'data:image/svg+xml;charset=utf-8,' + enc;
+                    // Global listener: replace any broken <img> with placeholder to avoid 'image not found' text
+                    document.addEventListener('error', function(e){
+                        const t = e.target;
+                        if (t && t.tagName === 'IMG') {
+                            try {
+                                if (!t.dataset._placeholder && window.__IMG_PLACEHOLDER) {
+                                    t.dataset._placeholder = '1';
+                                    t.src = window.__IMG_PLACEHOLDER;
+                                    t.alt = 'Image not available';
+                                }
+                            } catch (ie) { /* ignore */ }
+                        }
+                    }, true);
+                } catch (e) { window.__IMG_PLACEHOLDER = ''; }
+            })();
            
             return {
                 paper: paper,
@@ -3480,7 +3502,12 @@
             if(qImg) {
                 qImg.src = q.img;
                 qImg.loading = 'lazy'; // Lazy load question images
-                qImg.onerror = function(){ this.alt = 'Image Not Found (Ensure i[x].png assets exist)'; };
+                qImg.onerror = function(){
+                    try {
+                        if (window.__IMG_PLACEHOLDER) this.src = window.__IMG_PLACEHOLDER;
+                        this.alt = 'Image not available';
+                    } catch(e) { this.alt = 'Image Not Found (Ensure i[x].png assets exist)'; }
+                };
             }
            
             const inp = document.getElementById('inp-area');
